@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speaq - Free Text-to-Speech</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom gradient background */
+        .bg-gradient-speaq {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        /* Smooth transitions */
+        .transition-smooth {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Audio player custom style */
+        audio::-webkit-media-controls-panel {
+            background-color: #f3f4f6;
+        }
+        /* Loading spinner */
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid #fff;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-speaq min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="flex items-center justify-center gap-3 mb-2">
+                <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                          d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <h1 class="text-5xl font-bold text-white tracking-tight">Speaq</h1>
+            </div>
+            <p class="text-white/90 text-lg" id="subtitle">Free Neural Text-to-Speech • Indonesian & English</p>
+            
+            <!-- Language Switcher -->
+            <div class="mt-4 inline-flex bg-white/20 backdrop-blur rounded-full p-1">
+                <button onclick="setLang('en')" id="btn-en" class="px-4 py-1 rounded-full text-white text-sm font-medium transition-smooth bg-white/30">EN</button>
+                <button onclick="setLang('id')" id="btn-id" class="px-4 py-1 rounded-full text-white text-sm font-medium transition-smooth">ID</button>
+            </div>
+        </header>
+
+        <!-- Main Card -->
+        <main class="bg-white rounded-2xl shadow-2xl p-6 md:p-8">
+            
+            <!-- Text Input -->
+            <div class="mb-6">
+                <label class="block text-gray-700 font-semibold mb-2" data-i18n="inputLabel">
+                    Enter your text
+                </label>
+                <textarea 
+                    id="textInput" 
+                    rows="5" 
+                    maxlength="5000"
+                    class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-purple-500 focus:outline-none transition-smooth resize-none"
+                    placeholder="Type or paste your text here..."></textarea>
+                <div class="flex justify-between mt-1 text-sm text-gray-500">
+                    <span id="charCount">0 / 5000</span>
+                    <span id="langDetected" class="font-medium"></span>
+                </div>
+            </div>
+
+            <!-- Voice Selection -->
+            <div class="mb-6">
+                <label class="block text-gray-700 font-semibold mb-2" data-i18n="voiceLabel">
+                    Select Voice
+                </label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Indonesian Voices -->
+                    <div class="bg-purple-50 rounded-xl p-4 border-2 border-purple-100">
+                        <h3 class="font-bold text-purple-900 mb-2 flex items-center gap-2">
+                            🇮🇩 <span data-i18n="indonesianVoices">Indonesian Voices</span>
+                        </h3>
+                        <div id="idVoices" class="space-y-2">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+                    <!-- English Voices -->
+                    <div class="bg-blue-50 rounded-xl p-4 border-2 border-blue-100">
+                        <h3 class="font-bold text-blue-900 mb-2 flex items-center gap-2">
+                            🇺🇸 🇬🇧 <span data-i18n="englishVoices">English Voices</span>
+                        </h3>
+                        <div id="enVoices" class="space-y-2">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rate & Pitch Controls -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <!-- Rate -->
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2">
+                        <span data-i18n="speed">Speed</span>: <span id="rateValue" class="text-purple-600">+0%</span>
+                    </label>
+                    <input type="range" id="rateSlider" min="-50" max="50" value="0" step="5"
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                </div>
+                <!-- Pitch -->
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2">
+                        <span data-i18n="pitch">Pitch</span>: <span id="pitchValue" class="text-purple-600">+0Hz</span>
+                    </label>
+                    <input type="range" id="pitchSlider" min="-30" max="30" value="0" step="5"
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-6">
+                <button id="btnTest" onclick="testVoice()" 
+                        class="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-6 rounded-xl transition-smooth flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M12 5v14"/>
+                    </svg>
+                    <span data-i18n="testVoice">Test Voice</span>
+                </button>
+                <button id="btnGenerate" onclick="generateTTS()" 
+                        class="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-6 rounded-xl transition-smooth flex items-center justify-center gap-2 shadow-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span data-i18n="generate">Generate Speech</span>
+                </button>
+            </div>
+
+            <!-- Audio Player & Download -->
+            <div id="audioContainer" class="hidden bg-gray-50 rounded-xl p-4 border-2 border-gray-200">
+                <label class="block text-gray-700 font-semibold mb-3" data-i18n="result">
+                    Result
+                </label>
+                <audio id="audioPlayer" controls class="w-full mb-3"></audio>
+                <a id="downloadLink" download="speaq_output.mp3"
+                   class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-5 rounded-lg transition-smooth">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span data-i18n="download">Download MP3</span>
+                </a>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                <div class="bg-white rounded-2xl p-8 flex flex-col items-center gap-4">
+                    <div class="spinner border-purple-600 border-t-transparent"></div>
+                    <p class="text-gray-700 font-semibold" data-i18n="processing">Processing your audio...</p>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div id="errorMsg" class="hidden mt-4 bg-red-50 border-2 border-red-200 text-red-700 rounded-xl p-4"></div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="text-center mt-8 text-white/80 text-sm">
+            <p>Speaq v1.0 • Powered by <a href="https://github.com/rany2/edge-tts" target="_blank" class="underline hover:text-white">edge-tts</a></p>
+            <p class="mt-1" data-i18n="footer">Free & unlimited neural text-to-speech</p>
+        </footer>
+    </div>
+
+    <script>
+        // ============ CONFIGURATION ============
+        const API_BASE = 'http://localhost:8000'; // Ganti dengan URL backend kamu saat deploy
+
+        // ============ STATE ============
+        let selectedVoice = 'id-ID-GadisNeural';
+        let currentLang = 'en';
+
+        // ============ TRANSLATIONS ============
+        const translations = {
+            en: {
+                subtitle: 'Free Neural Text-to-Speech • Indonesian & English',
+                inputLabel: 'Enter your text',
+                voiceLabel: 'Select Voice',
+                indonesianVoices: 'Indonesian Voices',
+                englishVoices: 'English Voices',
+                speed: 'Speed',
+                pitch: 'Pitch',
+                testVoice: 'Test Voice',
+                generate: 'Generate Speech',
+                result: 'Result',
+                download: 'Download MP3',
+                processing: 'Processing your audio...',
+                footer: 'Free & unlimited neural text-to-speech',
+                placeholder: 'Type or paste your text here...',
+                errorEmpty: 'Please enter some text first.',
+                errorNoVoice: 'Please select a voice.',
+                errorGeneric: 'An error occurred. Please try again.',
+                female: 'Female',
+                male: 'Male'
+            },
+            id: {
+                subtitle: 'Text-to-Speech Neural Gratis • Bahasa Indonesia & Inggris',
+                inputLabel: 'Masukkan teks Anda',
+                voiceLabel: 'Pilih Suara',
+                indonesianVoices: 'Suara Bahasa Indonesia',
+                englishVoices: 'Suara Bahasa Inggris',
+                speed: 'Kecepatan',
+                pitch: 'Nada',
+                testVoice: 'Tes Suara',
+                generate: 'Hasilkan Suara',
+                result: 'Hasil',
+                download: 'Unduh MP3',
+                processing: 'Memproses audio Anda...',
+                footer: 'Text-to-speech neural gratis & tanpa batas',
+                placeholder: 'Ketik atau tempel teks Anda di sini...',
+                errorEmpty: 'Silakan masukkan teks terlebih dahulu.',
+                errorNoVoice: 'Silakan pilih suara.',
+                errorGeneric: 'Terjadi kesalahan. Silakan coba lagi.',
+                female: 'Perempuan',
+                male: 'Laki-laki'
+            }
+        };
+
+        // ============ LANGUAGE SWITCHER ============
+        function setLang(lang) {
+            currentLang = lang;
+            document.documentElement.lang = lang;
+            document.getElementById('btn-en').classList.toggle('bg-white/30', lang === 'en');
+            document.getElementById('btn-id').classList.toggle('bg-white/30', lang === 'id');
+            
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang][key]) el.textContent = translations[lang][key];
+            });
+            
+            document.getElementById('textInput').placeholder = translations[lang].placeholder;
+            renderVoices(); // Re-render voices with translated gender labels
+        }
+
+        // ============ VOICE LOADING ============
+        const VOICE_LIST = [
+            // Indonesian
+            { ShortName: 'id-ID-GadisNeural', Gender: 'Female', Locale: 'id-ID', FriendlyName: 'Gadis' },
+            { ShortName: 'id-ID-ArdiNeural', Gender: 'Male', Locale: 'id-ID', FriendlyName: 'Ardi' },
+            // English US
+            { ShortName: 'en-US-AvaNeural', Gender: 'Female', Locale: 'en-US', FriendlyName: 'Ava (US)' },
+            { ShortName: 'en-US-AndrewNeural', Gender: 'Male', Locale: 'en-US', FriendlyName: 'Andrew (US)' },
+            { ShortName: 'en-US-EmmaNeural', Gender: 'Female', Locale: 'en-US', FriendlyName: 'Emma (US)' },
+            { ShortName: 'en-US-BrianNeural', Gender: 'Male', Locale: 'en-US', FriendlyName: 'Brian (US)' },
+            // English UK
+            { ShortName: 'en-GB-SoniaNeural', Gender: 'Female', Locale: 'en-GB', FriendlyName: 'Sonia (UK)' },
+            { ShortName: 'en-GB-RyanNeural', Gender: 'Male', Locale: 'en-GB', FriendlyName: 'Ryan (UK)' },
+        ];
+
+        function renderVoices() {
+            const idContainer = document.getElementById('idVoices');
+            const enContainer = document.getElementById('enVoices');
+            idContainer.innerHTML = '';
+            enContainer.innerHTML = '';
+
+            VOICE_LIST.forEach(voice => {
+                const genderLabel = translations[currentLang][voice.Gender.toLowerCase()];
+                const isSelected = voice.ShortName === selectedVoice;
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-3 py-2 rounded-lg transition-smooth flex justify-between items-center ${
+                    isSelected 
+                        ? (voice.Locale.startsWith('id') ? 'bg-purple-600 text-white' : 'bg-blue-600 text-white')
+                        : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
+                }`;
+                btn.innerHTML = `
+                    <div>
+                        <div class="font-semibold">${voice.FriendlyName}</div>
+                        <div class="text-xs opacity-80">${voice.ShortName}</div>
+                    </div>
+                    <span class="text-xs px-2 py-1 rounded-full ${isSelected ? 'bg-white/20' : 'bg-gray-100'}">${genderLabel}</span>
+                `;
+                btn.onclick = () => {
+                    selectedVoice = voice.ShortName;
+                    renderVoices();
+                };
+                
+                if (voice.Locale.startsWith('id')) idContainer.appendChild(btn);
+                else enContainer.appendChild(btn);
+            });
+        }
+
+        // ============ SLIDER HANDLERS ============
+        const rateSlider = document.getElementById('rateSlider');
+        const pitchSlider = document.getElementById('pitchSlider');
+        const rateValue = document.getElementById('rateValue');
+        const pitchValue = document.getElementById('pitchValue');
+
+        rateSlider.addEventListener('input', () => {
+            const v = parseInt(rateSlider.value);
+            rateValue.textContent = (v >= 0 ? '+' : '') + v + '%';
+        });
+        pitchSlider.addEventListener('input', () => {
+            const v = parseInt(pitchSlider.value);
+            pitchValue.textContent = (v >= 0 ? '+' : '') + v + 'Hz';
+        });
+
+        // ============ CHARACTER COUNT ============
+        const textInput = document.getElementById('textInput');
+        const charCount = document.getElementById('charCount');
+        const langDetected = document.getElementById('langDetected');
+
+        textInput.addEventListener('input', () => {
+            charCount.textContent = `${textInput.value.length} / 5000`;
+            // Simple language detection
+            const text = textInput.value;
+            if (text.length > 0) {
+                const hasIndonesian = /\b(dan|yang|di|dengan|untuk|dari|pada|adalah|ini|itu|kami|kita)\b/i.test(text);
+                langDetected.textContent = hasIndonesian ? '🇮🇩 ID detected' : '🇺🇸 EN detected';
+            } else {
+                langDetected.textContent = '';
+            }
+        });
+
+        // ============ API CALLS ============
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 5000);
+        }
+
+        async function testVoice() {
+            const btn = document.getElementById('btnTest');
+            btn.disabled = true;
+            btn.innerHTML = `<div class="spinner"></div><span>${translations[currentLang].processing}</span>`;
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/test-voice?voice=${encodeURIComponent(selectedVoice)}`);
+                if (!response.ok) throw new Error('Test voice failed');
+                
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const audio = new Audio(url);
+                audio.play();
+            } catch (err) {
+                showError(translations[currentLang].errorGeneric);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072M12 5v14"/>
+                    </svg>
+                    <span data-i18n="testVoice">${translations[currentLang].testVoice}</span>
+                `;
+            }
+        }
+
+        async function generateTTS() {
+            const text = textInput.value.trim();
+            if (!text) return showError(translations[currentLang].errorEmpty);
+            if (!selectedVoice) return showError(translations[currentLang].errorNoVoice);
+
+            const rate = (parseInt(rateSlider.value) >= 0 ? '+' : '') + rateSlider.value + '%';
+            const pitch = (parseInt(pitchSlider.value) >= 0 ? '+' : '') + pitchSlider.value + 'Hz';
+
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE}/api/tts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        text: text,
+                        voice: selectedVoice,
+                        rate: rate,
+                        pitch: pitch
+                    })
+                });
+
+                if (!response.ok) throw new Error('TTS generation failed');
+
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                
+                const audioPlayer = document.getElementById('audioPlayer');
+                audioPlayer.src = url;
+                
+                const downloadLink = document.getElementById('downloadLink');
+                downloadLink.href = url;
+                
+                document.getElementById('audioContainer').classList.remove('hidden');
+                document.getElementById('audioContainer').scrollIntoView({ behavior: 'smooth' });
+            } catch (err) {
+                showError(translations[currentLang].errorGeneric + ' ' + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // ============ INIT ============
+        renderVoices();
+    </script>
+</body>
+  </html>
